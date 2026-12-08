@@ -371,6 +371,27 @@ tr.clickable{cursor:pointer}tr.clickable:hover td{background:rgba(255,255,255,.0
 .lnk-btn{background:none;border:0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-size:.74rem;cursor:pointer}
 .lnk-btn:hover{color:var(--ink)}
 
+/* Fluxora portal: interfaz simplificada */
+:root{--bg:#0d0f12;--surface:#15181d;--surface2:#1c2027;--border:#292e37;--border2:#343b47;--ink:#f4f5f7;--ink2:#c4c9d2;--muted:#858d9a;--accent:#c5b4ff;--sidebar-w:248px;--sidebar-w-col:68px;--radius:12px;--win-radius:14px}
+#shell{background:var(--bg)}#shell::before{display:none}
+#sidebar{background:#111419;border-right:1px solid var(--border);backdrop-filter:none}
+.sb-logo{min-height:68px;padding:1.15rem 1.1rem}.sb-logo img{height:28px}.sb-logo-text{font-size:.68rem;letter-spacing:.08em;color:#aab1bd}
+.sb-section{padding:.7rem .45rem;border-bottom:0}.sb-label{padding:.65rem .8rem .4rem;font-size:.59rem;letter-spacing:.12em;color:#737d8c}
+.sb-item{margin:2px 4px;padding:.68rem .8rem;border-radius:9px;font-size:.78rem;color:#b8bfca;gap:.8rem}.sb-item:hover{background:#1c222b;color:#fff}.sb-item.active{background:#272333;color:#e3d9ff;box-shadow:inset 2px 0 #b8a3ff}.sb-item.active svg{color:#c5b4ff}
+.sb-badge{background:#393348;color:#e5dcff}.sb-user{padding:1rem;border-top:1px solid var(--border)}.sb-avatar{background:#292435;border-color:#514766;color:#e5dcff}
+#desktop{background:#0d0f12}#taskbar{height:54px;min-height:54px;background:#111419;border-bottom:1px solid var(--border);padding:0 1.25rem}
+.tb-btn{background:#1b2028;border-color:#2a303a;border-radius:7px}.tb-btn.active{background:#302a40;color:#e8ddff;border-color:#51436e}.tb-clock{color:#8e97a5}
+#icon-area{display:none}
+.win{left:16px!important;top:68px!important;width:calc(100% - 32px)!important;height:calc(100% - 84px)!important;min-width:0;min-height:0;border-radius:14px;background:#111419;border:1px solid #292e37;box-shadow:0 10px 35px rgba(0,0,0,.22);backdrop-filter:none}
+.win.focused{border-color:#454052;box-shadow:0 10px 35px rgba(0,0,0,.28)}.win-bar{height:44px;min-height:44px;background:#15191f;border-bottom:1px solid var(--border);cursor:default}.win-title{text-align:left;color:#e5e8ed;font-size:.78rem}
+.win-dots{gap:.42rem}.win-dot{width:9px;height:9px}.win-dot.min,.win-dot.max,.win-resize{display:none}.win-body{padding:1.4rem;gap:1.1rem}
+.card,.stat-card,.pcard,.ccast{background:#171b21;border-color:#2a303a}.card-title,h2.sec{letter-spacing:.09em;color:#929baa}h1.win-h1{font-size:1.25rem;letter-spacing:-.025em}
+.btn{border-radius:8px}.btn-primary{background:#ded5f7;color:#191522}.btn-primary:hover{box-shadow:0 0 0 3px rgba(197,180,255,.14)}.btn-ghost{background:#1d222a;border-color:#343b47}
+input,select,textarea{background:#101318;border-color:#303743;border-radius:8px}input:focus,select:focus,textarea:focus{border-color:#9e8bc9}
+table{font-size:.76rem}th{letter-spacing:.08em}td{padding:.7rem .65rem}tr.clickable:hover td{background:#1b2028}.bd{letter-spacing:.035em}.empty-state{color:#8a93a1}
+#auth-screen{background:#0d0f12}.auth-box{background:#15191f;border-color:#303743;border-radius:16px}
+@media(max-width:680px){#sidebar{width:270px;min-width:270px}.win{left:6px!important;top:62px!important;width:calc(100% - 12px)!important;height:calc(100% - 70px)!important;border-radius:11px}.win-body{padding:1rem}#taskbar{padding:0 .7rem}}
+
 /* paper print */
 .pw{overflow-x:auto}
 #paper{background:#fff;color:#111;border-radius:10px;padding:1.5rem;font-size:.78rem;line-height:1.45}
@@ -479,7 +500,7 @@ const TODAY=new Date().toISOString().slice(0,10);
 let sb,ch;
 const S={
   u:null,p:null,
-  projects:[],payments:[],profiles:[],fin:[],mem:[],docs:[],wish:[],cast:[],
+  projects:[],payments:[],profiles:[],fin:[],mem:[],docs:[],wish:[],cast:[],voiceLeads:[],voiceCalls:[],
   set:{},tm:null,q:{lines:[],mode:'plan'},dr:null,
   D:{ev:[],msg:[],mods:[],ap:[]},
   curProject:null,curTab:'resumen',
@@ -516,7 +537,9 @@ async function load(){
     sb.from('profiles').select('*').order('created_at'),
     sb.from('finance_entries').select('*').order('entry_date',{ascending:false}),
     sb.from('wishlist').select('*'),
-    sb.from('site_settings').select('*')
+    sb.from('site_settings').select('*'),
+    sb.from('voice_leads').select('*').order('created_at',{ascending:false}),
+    sb.from('voice_calls').select('*').order('started_at',{ascending:false}).limit(100)
   );
   if(staff()&&!admin()) q.push(
     sb.from('profiles').select('*').order('created_at'),
@@ -527,7 +550,7 @@ async function load(){
   S.projects=r[0].data||[];
   S.payments=r[1].data||[];
   S.mem=r[2].data||[];
-  if(admin()){S.profiles=r[3].data||[];S.fin=r[4].data||[];S.wish=(r[5].data||[]).sort((a,b)=>(a.status==='comprado')-(b.status==='comprado')||a.priority-b.priority||String(a.created_at).localeCompare(b.created_at));S.set=Object.fromEntries((r[6].data||[]).map(x=>[x.key,x.value]))}
+  if(admin()){S.profiles=r[3].data||[];S.fin=r[4].data||[];S.wish=(r[5].data||[]).sort((a,b)=>(a.status==='comprado')-(b.status==='comprado')||a.priority-b.priority||String(a.created_at).localeCompare(b.created_at));S.set=Object.fromEntries((r[6].data||[]).map(x=>[x.key,x.value]));S.voiceLeads=r[7].data||[];S.voiceCalls=r[8].data||[]}
   if(staff()&&!admin()){S.profiles=r[3].data||[];S.fin=r[4].data||[]}
   if(canManage()){const d=await sb.from('documents').select('id,kind,title,project_id,updated_at').order('updated_at',{ascending:false});S.docs=d.data||[]}
 }
@@ -707,9 +730,12 @@ const WM={
   },
 
   openApp(id){
+    if(id.startsWith('voice-lead-detail:')){if(!admin())return;const lid=id.split(':')[1],lead=S.voiceLeads.find(x=>x.id===lid);if(!lead)return;this.open(id,lead.full_name||'Prospecto','<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>',()=>VIEWS.voiceLeadDetail(lid),{w:760,h:620});return;}
     if(id==='new-project'){ this.open('new-project','Nuevo proyecto','<path d="M12 5v14M5 12h14"/>',()=>VIEWS.newProject(),{w:560,h:520});return;}
     if(id==='new-manual'){ this.open('new-manual','Crear proyecto','<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>',()=>VIEWS.newManual(),{w:620,h:600});return;}
     const map={
+      home:['Inicio','<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',()=>VIEWS.home(),{w:900,h:620}],
+      'voice-leads':admin()?['Prospectos IA','<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8"/>',()=>VIEWS.voiceLeads(),{w:980,h:650}]:null,
       projects:['Proyectos','<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',()=>VIEWS.projects(),{w:780,h:540}],
       docs:['Documentos','<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',()=>VIEWS.docs(),{w:820,h:560}],
       clients:['Clientes','<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',()=>VIEWS.clients(),{w:780,h:480}],
@@ -755,6 +781,7 @@ const WM={
     const act=myProjects().filter(p=>!['finalizado','cancelado'].includes(p.status));
     html+=`<div class="sb-section">
       <div class="sb-label">Principal</div>
+      ${item('home','Inicio','<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>')}
       ${item('projects','Proyectos','<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',act.length||'')}
       ${canManage()?item('docs','Documentos','<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',S.docs.length||''):''}
       ${isClient()?item('new-project','Nuevo proyecto','<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'):''}
@@ -766,6 +793,7 @@ const WM={
       ${admin()?item('pay','Pagos','<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/>'):''}
       ${admin()?item('fin','Finanzas','<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>'):''}
       ${admin()?item('quote','Cotizador','<path d="M9 7H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3"/><rect x="9" y="3" width="6" height="6" rx="1"/>'):''}
+      ${admin()?item('voice-leads','Prospectos IA','<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8"/>',S.voiceLeads.filter(x=>x.status==='nuevo').length||''):''}
       ${admin()?item('wish','Wishlist','<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',S.wish.filter(w=>w.status!=='comprado').length||''):''}
     </div>`;
     if(admin()) html+=`<div class="sb-section">
@@ -789,6 +817,22 @@ const WM={
    VIEWS
 ══════════════════════════════════════ */
 const VIEWS={
+
+home(){
+  const mine=myProjects(),active=mine.filter(p=>!['finalizado','cancelado'].includes(p.status));
+  const title=admin()?'Panel de administración':staff()?'Panel del equipo':manager()?'Mis proyectos asignados':'Mi espacio de cliente';
+  return `<div style="display:flex;flex-direction:column;gap:1.2rem">
+    <div><h1 class="win-h1">${title}</h1><p style="color:var(--muted);font-size:.8rem;margin-top:.35rem">Hola, ${esc(S.p?.full_name||S.u?.email||'')}.</p></div>
+    <div class="grid2"><div class="stat-card"><small>Proyectos activos</small><b>${active.length}</b></div><div class="stat-card"><small>Proyectos totales</small><b>${mine.length}</b></div>
+    ${admin()?'<div class="stat-card"><small>Prospectos nuevos</small><b>'+S.voiceLeads.filter(x=>x.status==='nuevo').length+'</b></div>':''}
+    ${admin()||staff()?'<div class="stat-card"><small>Clientes registrados</small><b>'+S.profiles.filter(x=>['client','manager'].includes(x.role)).length+'</b></div>':''}</div>
+    <div><h2 class="sec">Accesos rápidos</h2><div class="grid3"><button class="card" style="text-align:left;cursor:pointer" onclick="WM.openApp('projects')"><b>Proyectos</b><small style="color:var(--muted)">Consultar avances y entregas</small></button>
+    ${admin()||staff()?'<button class="card" style="text-align:left;cursor:pointer" onclick="WM.openApp(\'clients\')"><b>Clientes</b><small style="color:var(--muted)">Directorio y proyectos</small></button>':''}
+    ${admin()?'<button class="card" style="text-align:left;cursor:pointer" onclick="WM.openApp(\'voice-leads\')"><b>Prospectos IA</b><small style="color:var(--muted)">Contactos captados por llamadas</small></button>':''}
+    ${isClient()?'<button class="card" style="text-align:left;cursor:pointer" onclick="WM.openApp(\'new-project\')"><b>Solicitar proyecto</b><small style="color:var(--muted)">Enviar una nueva solicitud</small></button>':''}</div></div>
+    <div><h2 class="sec">Actividad reciente</h2><div class="card">${active.slice(0,5).map(p=>'<div class="row between"><div><b>'+esc(p.title)+'</b><br><small style="color:var(--muted)">'+esc(ST[p.status]||p.status)+' · '+(p.progress||0)+'% completado</small></div><button class="btn btn-ghost btn-sm" onclick="WM.openProject(\''+p.id+'\')">Abrir</button></div>').join('')||'<div class="empty-state">No hay proyectos activos.</div>'}</div></div>
+  </div>`;
+},
 
 projects(){
   const list=myProjects().filter(p=>!S._pf||p.status===S._pf);
@@ -999,6 +1043,28 @@ _tabArchivo(p){
         </div>
       </div>`;}).join('')}
   </div>`;
+},
+
+voiceLeads(){
+  const q=(S._vsearch||'').toLowerCase(),status=S._vstatus||'';
+  const leads=S.voiceLeads.filter(x=>(!status||x.status===status)&&(!q||[x.full_name,x.phone,x.email,x.service_interest,x.project_description].some(v=>String(v||'').toLowerCase().includes(q))));
+  const count=k=>S.voiceLeads.filter(x=>x.status===k).length;
+  const labels={nuevo:'Nuevo',contactado:'Contactado',cotizacion_enviada:'Cotización enviada',convertido:'Convertido',no_interesado:'No interesado'};
+  return `<div style="display:flex;flex-direction:column;gap:1rem"><div class="row between"><div><h1 class="win-h1">Prospectos IA</h1><p style="font-size:.76rem;color:var(--muted);margin-top:.25rem">Contactos recopilados por Fluxora Voice. Solo visibles para administradores.</p></div><button class="btn btn-ghost btn-sm" onclick="A.reloadVoice()">Actualizar</button></div>
+    <div class="grid2"><div class="stat-card"><small>Nuevos</small><b>${count('nuevo')}</b></div><div class="stat-card"><small>Contactados</small><b>${count('contactado')}</b></div><div class="stat-card"><small>Cotizaciones enviadas</small><b>${count('cotizacion_enviada')}</b></div><div class="stat-card"><small>Convertidos</small><b>${count('convertido')}</b></div></div>
+    <div class="row"><input style="flex:1;min-width:180px" placeholder="Buscar nombre, teléfono, correo o servicio..." value="${esc(S._vsearch||'')}" oninput="S._vsearch=this.value;WM.refresh('voice-leads')"><select style="width:auto;min-width:170px" onchange="S._vstatus=this.value;WM.refresh('voice-leads')"><option value="">Todos los estados</option>${Object.entries(labels).map(([k,v])=>'<option value="'+k+'"'+(status===k?' selected':'')+'>'+v+'</option>').join('')}</select></div>
+    <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>Prospecto</th><th>Servicio</th><th>Fecha</th><th>Estado</th><th></th></tr></thead><tbody>
+    ${leads.map(x=>'<tr><td><b style="color:var(--ink)">'+esc(x.full_name||'Sin nombre')+'</b><br><small>'+esc(x.phone)+'</small><br><small>'+esc(x.email||'Sin correo')+'</small></td><td>'+esc(x.service_interest||'Por definir')+'</td><td>'+fd(x.created_at)+'</td><td><select style="min-width:145px;width:auto" onchange="A.voiceStatus(\''+x.id+'\',this.value)">'+Object.entries(labels).map(([k,v])=>'<option value="'+k+'"'+(x.status===k?' selected':'')+'>'+v+'</option>').join('')+'</select></td><td><button class="btn btn-ghost btn-sm" onclick="WM.openApp(\'voice-lead-detail:'+x.id+'\')">Ver</button></td></tr>').join('')||'<tr><td colspan="5" class="empty-state">Todavía no hay prospectos captados.</td></tr>'}
+    </tbody></table></div><div><h2 class="sec">Llamadas recientes</h2><div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>Teléfono</th><th>Fecha</th><th>Duración</th><th>Resultado</th></tr></thead><tbody>${S.voiceCalls.slice(0,10).map(c=>'<tr><td>'+esc(c.caller_phone)+'</td><td>'+ft(c.started_at)+'</td><td>'+(c.duration_seconds==null?'—':Math.floor(c.duration_seconds/60)+' min '+c.duration_seconds%60+' s')+'</td><td>'+esc(c.outcome||'—')+'</td></tr>').join('')||'<tr><td colspan="4" class="empty-state">Sin llamadas registradas.</td></tr>'}</tbody></table></div></div></div>`;
+},
+voiceLeadDetail(id){
+  const x=S.voiceLeads.find(l=>l.id===id);if(!x)return '<div class="empty-state">Prospecto no encontrado.</div>';
+  const calls=S.voiceCalls.filter(c=>c.lead_id===id);
+  return `<div style="display:flex;flex-direction:column;gap:1rem"><div><h1 class="win-h1">${esc(x.full_name||'Prospecto')}</h1><p style="color:var(--muted);font-size:.75rem">Registrado ${ft(x.created_at)}</p></div>
+  <div class="grid2"><div class="card"><small>Teléfono</small><b>${esc(x.phone)}</b></div><div class="card"><small>Correo</small><b>${esc(x.email||'No proporcionado')}</b></div><div class="card"><small>Servicio de interés</small><b>${esc(x.service_interest||'Por definir')}</b></div><div class="card"><small>Presupuesto</small><b>${esc(x.budget_range||'No indicado')}</b></div></div>
+  <div class="card"><b>Descripción del proyecto</b><p style="white-space:pre-wrap;color:var(--ink2)">${esc(x.project_description||'Sin descripción')}</p></div><div class="card"><b>Resumen de conversación</b><p style="white-space:pre-wrap;color:var(--ink2)">${esc(x.call_summary||'Sin resumen registrado')}</p></div>
+  <div class="card"><b>Seguimiento</b><p style="color:var(--ink2)">Contacto preferido: ${esc(x.preferred_contact||'No indicado')} · Consentimiento: ${x.consent_to_contact?'Sí':'No registrado'}</p><label class="lbl">Estado<select onchange="A.voiceStatus('${x.id}',this.value)"><option value="nuevo"${x.status==='nuevo'?' selected':''}>Nuevo</option><option value="contactado"${x.status==='contactado'?' selected':''}>Contactado</option><option value="cotizacion_enviada"${x.status==='cotizacion_enviada'?' selected':''}>Cotización enviada</option><option value="convertido"${x.status==='convertido'?' selected':''}>Convertido</option><option value="no_interesado"${x.status==='no_interesado'?' selected':''}>No interesado</option></select></label></div>
+  <div><h2 class="sec">Historial de llamadas</h2><div class="card">${calls.map(c=>'<div><b>'+ft(c.started_at)+'</b><br><small style="color:var(--muted)">'+esc(c.outcome||'Llamada')+' · '+(c.duration_seconds??'—')+' segundos</small><p style="color:var(--ink2)">'+esc(c.summary||'Sin resumen')+'</p></div>').join('')||'<div class="empty-state">No hay llamadas asociadas.</div>'}</div></div></div>`;
 },
 
 clients(){
@@ -1379,6 +1445,8 @@ async siteSave(e){e.preventDefault();A.pkCollect();const m=document.getElementBy
   if(r.error){if(m)m.textContent=r.error.message;return false}
   if(m)m.textContent='Guardado.';S.set.packages=S.dr.packages;S.set.contact=S.dr.contact;return false},
 tmSel(id){S.tm=id;WM.refresh('team')},
+async reloadVoice(){await load();WM.refresh('voice-leads')},
+async voiceStatus(id,status){if(!admin())return;const r=await sb.from('voice_leads').update({status}).eq('id',id);if(r.error){alert(r.error.message);return}await load();WM.refresh('voice-leads');WM.refresh('voice-lead-detail:'+id)},
 async role(uid,v){if(uid===S.u.id){WM.refresh('team');return}if(!confirm('¿Cambiar el rol?')){WM.refresh('team');return}
   const r=await sb.from('profiles').update({role:v}).eq('id',uid);if(r.error)alert(r.error.message);await load();WM.refresh('team')},
 async mem(uid,pid,on){const r=on?await sb.from('project_members').insert({project_id:pid,user_id:uid}):await sb.from('project_members').delete().eq('project_id',pid).eq('user_id',uid);if(r.error)alert(r.error.message);await load();WM.refresh('team')}
@@ -1458,7 +1526,7 @@ async function bootApp(u){
     WM._buildIcons();
     tickClock();
     // open projects window by default
-    WM.openApp('projects');
+    WM.openApp('home');
   }catch(e){
     document.getElementById('auth-inner').innerHTML=`<h1 style="color:#fff">Error al cargar</h1><small>${esc(e.message)}</small><button class="btn btn-primary" onclick="bootApp(S.u)">Reintentar</button>`;
     document.getElementById('auth-screen').style.display='flex';
